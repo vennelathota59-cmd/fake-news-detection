@@ -1,51 +1,44 @@
+import streamlit as st
 import pandas as pd
-from sklearn.model_selection import train_test_split
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import accuracy_score
 
-fake = pd.read_csv("Fake.csv")
-real = pd.read_csv("True.csv")
+@st.cache_resource
+def load_model():
+    fake = pd.read_csv("Fake.csv")
+    real = pd.read_csv("True.csv")
 
-fake["label"] = 0
-real["label"] = 1
+    fake["label"] = 0
+    real["label"] = 1
 
-data = pd.concat([fake, real])
+    data = pd.concat([fake, real])
+    data = data[["text", "label"]]
 
-data = data[["text", "label"]]
+    X = data["text"]
+    y = data["label"]
 
-X = data["text"]
-y = data["label"]
+    vectorizer = TfidfVectorizer(stop_words="english")
+    X = vectorizer.fit_transform(X)
 
-X_train, X_test, y_train, y_test = train_test_split(
-    X, y, test_size=0.2, random_state=42
-)
+    model = LogisticRegression(max_iter=1000)
+    model.fit(X, y)
 
-vectorizer = TfidfVectorizer(stop_words="english")
+    return model, vectorizer
 
-X_train = vectorizer.fit_transform(X_train)
-X_test = vectorizer.transform(X_test)
+model, vectorizer = load_model()
 
-model = LogisticRegression(max_iter=1000)
+st.title("📰 Fake News Detection")
 
-model.fit(X_train, y_train)
+news = st.text_area("Enter News Text")
 
-pred = model.predict(X_test)
+if st.button("Check"):
+    if news.strip():
+        news_vector = vectorizer.transform([news])
+        result = model.predict(news_vector)
 
-accuracy = accuracy_score(y_test, pred)
-
-print("Accuracy:", accuracy)
-news = input("Enter News: ")
-
-news_vector = vectorizer.transform([news])
-
-result = model.predict(news_vector)
-
-prob = model.predict_proba(news_vector)
-
-print("Confidence:", prob)
-
-if result[0] == 1:
-    print("REAL NEWS")
-else:
-    print("FAKE NEWS")
+        if result[0] == 1:
+            st.success("REAL NEWS ✅")
+        else:
+            st.error("FAKE NEWS ❌")
+    else:
+        st.warning("Please enter some news text.")
